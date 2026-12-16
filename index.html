@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Estudio - Examen Final de Redes</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter para legibilidad óptima -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para animaciones 3D de Flashcards */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        /* Scrollbar estilizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Barra Superior / Header -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                        <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                        <line x1="6" y1="6" x2="6.01" y2="6"></line>
+                        <line x1="6" y1="18" x2="6.01" y2="18"></line>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-100 leading-tight">Examen Final de Redes</h1>
+                    <p class="text-xs text-slate-400">Banco de 29 preguntas • Modo Estudio</p>
+                </div>
+            </div>
+
+            <!-- Selector de Modo (Quiz vs Flashcards) -->
+            <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button id="btnModeQuiz" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-indigo-600 text-white shadow-sm">
+                    Modo Quiz
+                </button>
+                <button id="btnModeFlash" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200">
+                    Flashcards
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 flex flex-col gap-5">
+
+        <!-- Panel de Controles de Aleatorización y Estadísticas -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-lg">
+            <!-- Controles Randomizer -->
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-950/60 px-3 py-2 rounded-xl border border-slate-800 hover:border-slate-700 transition">
+                    <input type="checkbox" id="chkShuffleQuestions" checked class="w-4 h-4 rounded accent-indigo-500 cursor-pointer">
+                    <span class="text-xs sm:text-sm text-slate-300 font-medium">Orden aleatorio</span>
+                </label>
+
+                <button id="btnShuffleNow" type="button" title="Volver a barajar preguntas y opciones" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="16 3 21 3 21 8"></polyline>
+                        <line x1="4" y1="20" x2="21" y2="3"></line>
+                        <polyline points="21 16 21 21 16 21"></polyline>
+                        <line x1="15" y1="15" x2="21" y2="21"></line>
+                        <line x1="4" y1="4" x2="9" y2="9"></line>
+                    </svg>
+                    Mezclar ahora
+                </button>
+            </div>
+
+            <!-- Marcadores (Aciertos / Errores) -->
+            <div id="scoreBadges" class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+                <span class="px-3 py-1.5 rounded-xl bg-emerald-950/70 text-emerald-400 border border-emerald-800/60 flex items-center gap-1.5">
+                    <span>✓</span> <span id="correctCount">0</span>
+                </span>
+                <span class="px-3 py-1.5 rounded-xl bg-rose-950/70 text-rose-400 border border-rose-800/60 flex items-center gap-1.5">
+                    <span>✕</span> <span id="wrongCount">0</span>
+                </span>
+            </div>
+        </section>
+
+        <!-- Barra de Progreso -->
+        <div id="progressSection" class="space-y-1.5">
+            <div class="flex justify-between text-xs text-slate-400 font-medium px-1">
+                <span id="progressText">Pregunta 1 de 29</span>
+                <span id="subsetBadge" class="hidden text-amber-400 font-semibold">Repasando preguntas falladas</span>
+                <span id="progressPercent">3%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                <div id="progressBar" class="h-full bg-indigo-500 transition-all duration-300 rounded-full" style="width: 3%"></div>
+            </div>
+        </div>
+
+        <!-- VISTA 1: MODO QUIZ (OPCIÓN MÚLTIPLE) -->
+        <section id="quizContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-7 shadow-xl flex flex-col gap-6">
+            <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span id="originalNumBadge" class="text-xs font-mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-400 border border-slate-700/70">
+                        Pregunta original #1
+                    </span>
+                    <span class="text-xs text-slate-500">Opciones mezcladas aleatoriamente</span>
+                </div>
+                <h2 id="quizQuestionText" class="text-lg sm:text-xl font-semibold text-slate-100 leading-relaxed pt-1">
+                    Cargando pregunta...
+                </h2>
+                <!-- Contenedor de imagen para preguntas con diagrama (ej. Pregunta 21) -->
+                <div id="quizImageContainer" class="hidden"></div>
+            </div>
+
+            <!-- Lista de Opciones (A, B, C, D, E) -->
+            <div id="optionsList" class="grid grid-cols-1 gap-3"></div>
+
+            <!-- Banner de Retroalimentación Inmediata -->
+            <div id="feedbackBanner" class="hidden rounded-xl p-4 border text-sm transition-all">
+                <p id="feedbackTitle" class="font-bold mb-1"></p>
+                <p id="feedbackDetail" class="text-slate-300 leading-relaxed"></p>
+            </div>
+
+            <!-- Navegación Inferior del Quiz -->
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                <button id="btnPrevQuiz" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 transition">
+                    ← Anterior
+                </button>
+                <button id="btnNextQuiz" type="button" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-950/50 transition active:scale-95">
+                    Siguiente →
+                </button>
+            </div>
+        </section>
+
+        <!-- VISTA 2: MODO FLASHCARDS (TARJETAS DE MEMORIA) -->
+        <section id="flashcardsContainer" class="hidden flex-col gap-5">
+            <div id="flashcardClickArea" class="perspective-1000 w-full cursor-pointer select-none">
+                <div id="flashcardInner" class="transform-style-3d relative w-full min-h-[300px] sm:min-h-[340px]">
+
+                    <!-- Cara Frontal: Pregunta -->
+                    <div class="backface-hidden absolute inset-0 bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col justify-between transition-colors overflow-y-auto">
+                        <div class="flex items-center justify-between">
+                            <span id="flashOriginalNum" class="text-xs font-mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-400">
+                                Tarjeta #1
+                            </span>
+                            <span class="text-xs font-medium text-indigo-400 bg-indigo-950/60 border border-indigo-800/50 px-2.5 py-1 rounded-full">
+                                Pregunta
+                            </span>
+                        </div>
+
+                        <div class="my-auto py-4 text-center">
+                            <p id="flashQuestionText" class="text-lg sm:text-2xl font-semibold text-slate-100 leading-relaxed">
+                                Pregunta...
+                            </p>
+                            <!-- Contenedor de imagen para Flashcard (ej. Pregunta 21) -->
+                            <div id="flashImageContainer" class="hidden mt-3"></div>
+                        </div>
+
+                        <div class="text-center text-xs text-slate-400 flex items-center justify-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                            </svg>
+                            Haz clic o presiona Espacio para ver la respuesta
+                        </div>
+                    </div>
+
+                    <!-- Cara Trasera: Respuesta Correcta -->
+                    <div class="backface-hidden rotate-y-180 absolute inset-0 bg-slate-900 border-2 border-emerald-500/40 rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col justify-between overflow-y-auto">
+                        <div class="flex items-center justify-between">
+                            <span id="flashOriginalNumBack" class="text-xs font-mono px-2.5 py-1 rounded-md bg-slate-800 text-slate-400">
+                                Tarjeta #1
+                            </span>
+                            <span class="text-xs font-medium text-emerald-400 bg-emerald-950/70 border border-emerald-800/60 px-2.5 py-1 rounded-full">
+                                Respuesta Correcta
+                            </span>
+                        </div>
+
+                        <div class="my-auto py-4 text-center">
+                            <p id="flashAnswerText" class="text-base sm:text-xl font-medium text-emerald-300 leading-relaxed">
+                                Respuesta...
+                            </p>
+                        </div>
+
+                        <div class="text-center text-xs text-slate-400">
+                            Haz clic de nuevo para volver a la pregunta
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Controles de Navegación Flashcards -->
+            <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+                <button id="btnPrevFlash" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 transition">
+                    ← Anterior
+                </button>
+                <button id="btnFlipFlash" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition">
+                    Voltear tarjeta
+                </button>
+                <button id="btnNextFlash" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 transition">
+                    Siguiente →
+                </button>
+            </div>
+        </section>
+
+        <!-- VISTA 3: PANTALLA FINAL DE RESULTADOS -->
+        <section id="summaryContainer" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl text-center flex-col items-center gap-6">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mx-auto">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            </div>
+
+            <div class="space-y-1.5">
+                <h2 class="text-2xl font-bold text-slate-100">¡Ronda completada!</h2>
+                <p id="summarySubtitle" class="text-sm text-slate-400">Resumen de tu desempeño en el repaso</p>
+            </div>
+
+            <!-- Tarjetas de Métricas Finales -->
+            <div class="grid grid-cols-3 gap-3 w-full max-w-md">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
+                    <p class="text-xs text-slate-400 mb-1">Precisión</p>
+                    <p id="finalAccuracy" class="text-xl sm:text-2xl font-bold text-indigo-400">0%</p>
+                </div>
+                <div class="bg-slate-950 border border-emerald-900/50 rounded-xl p-3.5">
+                    <p class="text-xs text-slate-400 mb-1">Aciertos</p>
+                    <p id="finalCorrect" class="text-xl sm:text-2xl font-bold text-emerald-400">0</p>
+                </div>
+                <div class="bg-slate-950 border border-rose-900/50 rounded-xl p-3.5">
+                    <p class="text-xs text-slate-400 mb-1">Falladas</p>
+                    <p id="finalWrong" class="text-xl sm:text-2xl font-bold text-rose-400">0</p>
+                </div>
+            </div>
+
+            <!-- Botones de Acción Final -->
+            <div class="flex flex-wrap items-center justify-center gap-3 w-full pt-2">
+                <button id="btnRetryMissed" type="button" class="hidden px-5 py-3 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-950/40 transition active:scale-95">
+                    Repasar solo las falladas (<span id="missedBtnCount">0</span>)
+                </button>
+                <button id="btnRestartAll" type="button" class="px-5 py-3 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-950/40 transition active:scale-95">
+                    Reiniciar todo mezclado
+                </button>
+            </div>
+
+            <!-- Lista de revisión rápida de las falladas (si hubo) -->
+            <div id="missedReviewList" class="hidden w-full text-left mt-2 border-t border-slate-800 pt-5 space-y-3">
+                <h3 class="text-sm font-semibold text-slate-300">Preguntas a reforzar:</h3>
+                <div id="missedItemsContainer" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="text-center py-4 text-xs text-slate-500 border-t border-slate-900">
+        Atajos de teclado: <span class="text-slate-400">1-5</span> o <span class="text-slate-400">A-E</span> para responder • <span class="text-slate-400">Flechas</span> para navegar • <span class="text-slate-400">Espacio</span> voltear tarjeta
+    </footer>
+
+    <script>
+        (function () {
+            'use strict';
+
+            /**
+             * BANCO COMPLETO DE 29 PREGUNTAS DEL EXAMEN FINAL DE REDES
+             */
+            const QUESTION_BANK = [
+                {
+                    id: 1,
+                    question: '¿Qué información de dirección de encabezado cambia un router en la información que recibe desde una interfaz Ethernet conectada antes de transmitirla a otra interfaz?',
+                    answer: 'La dirección origen y destino de Capa 2.',
+                    customDistractors: [
+                        'La dirección IP de origen y destino de Capa 3.',
+                        'Únicamente la dirección MAC de destino, manteniendo la MAC de origen.',
+                        'El número de puerto de origen y destino de la Capa 4.'
+                    ]
+                },
+                {
+                    id: 2,
+                    question: 'Protocolos de enrutamiento de gateway interior (IGP):',
+                    answer: 'Se usan para el enrutamiento dentro de un sistema autónomo y dentro de redes individuales.',
+                    customDistractors: [
+                        'No existe este protocolo',
+                        'Por ejemplo: BGPv4',
+                        'Se usan para el enrutamiento entre sisteás autónomos'
+                    ]
+                },
+                {
+                    id: 3,
+                    question: 'En la trama MAC Ethernet, el campo de Datos contiene:',
+                    answer: 'El paquete de la capa de Red.',
+                    customDistractors: [
+                        'La dirección física MAC de origen y de destino.',
+                        'El preámbulo y delimitador de inicio de trama.',
+                        'La secuencia de verificación de trama (FCS) de Capa 1.'
+                    ]
+                },
+                {
+                    id: 4,
+                    question: 'El estándar IEEE 802.5 define una red de área local (LAN) en configuración de anillo.',
+                    answer: 'Verdadero',
+                    customDistractors: [
+                        'Falso'
+                    ]
+                },
+                {
+                    id: 5,
+                    question: 'El Hub o Concentrador:',
+                    answer: 'Se encarga de regenerar y retemporizar las señales de red.'
+                },
+                {
+                    id: 6,
+                    question: 'Esquemas de codificación en tecnologías LAN (FDDI, Ethernet e IEEE 802.3, Token Ring):',
+                    answer: 'FDDI: 4B/5B | Ethernet e IEEE 802.3: Manchester (en Moodle: HDB3) | Token Ring: Manchester Diferencial (en Moodle: La codificación Manchester).',
+                    note: 'Nota de Moodle: en la plataforma, Ethernet e IEEE 802.3 esperan "HDB3" y Token Ring espera "La codificación Manchester", aunque técnicamente Token Ring usa Manchester Diferencial y Ethernet usa Manchester.',
+                    customDistractors: [
+                        'FDDI: 4B/5B | Ethernet e IEEE 802.3: NRZI | Token Ring: 8B/10B.',
+                        'FDDI: Manchester | Ethernet e IEEE 802.3: 4B/5B | Token Ring: HDB3.',
+                        'FDDI: 8B/10B | Ethernet e IEEE 802.3: Manchester Diferencial | Token Ring: NRZ.'
+                    ]
+                },
+                {
+                    id: 7,
+                    question: 'Los hosts incluyen:',
+                    answer: 'Otros dispositivos de usuario que tengan interfaces de red, impresoras, y computadores (tanto clientes como servidores).'
+                },
+                {
+                    id: 8,
+                    question: 'Cuando el Host A hace ping al Host B (en otra red) y el router R4 acepta el ping en su interfaz Ethernet, ¿qué dos partes de la información de encabezado están incluidas?',
+                    answer: 'La dirección MAC de destino de la interfaz de R4 (9999.DADC.1234) y la dirección IP de destino del Host B (192.168.10.134).',
+                    customDistractors: [
+                        'La dirección MAC de destino del Host B y la dirección IP de destino de la interfaz de R4.',
+                        'La dirección MAC de origen de R4 y la dirección IP de broadcast 255.255.255.255.',
+                        'Únicamente las direcciones MAC de origen y destino, sin encabezados IP.'
+                    ]
+                },
+                {
+                    id: 9,
+                    question: 'Herramientas adecuadas para resolver o diagnosticar una ruta que falta o está mal configurada:',
+                    answer: 'traceroute y PING.',
+                    customDistractors: [
+                        'ipconfig /release y ARP.',
+                        'nslookup y netstat -a.',
+                        'telnet y DHCP.'
+                    ]
+                },
+                {
+                    id: 10,
+                    question: 'El protocolo ARP se utiliza:',
+                    answer: 'Cuando un router necesita enviar un paquete a un host de la misma red, cuando 2 hosts están en la misma red y uno quiere enviar un paquete a otro, y para crear entradas en Tablas ARP.'
+                },
+                {
+                    id: 11,
+                    question: 'Las funciones de los protocolos de enrutamiento dinámico son:',
+                    answer: 'Compartir información de forma dinámica entre routers, determinar cuál es la mejor ruta a un destino y actualizar las tablas de enrutamiento de forma automática cuando cambia la topología.'
+                },
+                {
+                    id: 12,
+                    question: 'Un sistema autónomo (AS) es:',
+                    answer: 'Un grupo de routers controlados por una autoridad única.'
+                },
+                {
+                    id: 13,
+                    question: 'La función básica de un router es:',
+                    answer: 'Son computadoras que se especializan en el envío de paquetes a través de redes de datos; son los responsables de la interconexión de las redes (seleccionan la mejor ruta para transmitir los paquetes y los reenvían al destino).'
+                },
+                {
+                    id: 14,
+                    question: 'Después de que el Host 2 es conectado al switch de la LAN, está inhabilitado para comunicarse con el Host 1. ¿Cuál es la causa de este problema?',
+                    answer: 'El Host 1 y el Host 2 se encuentran en redes diferentes (192.168.2.34/27 frente a 192.168.3.35/27).',
+                    customDistractors: [
+                        'El switch requiere configurar una ruta estática por defecto entre ambos puertos.',
+                        'Ambos hosts comparten exactamente la misma dirección MAC de fábrica.',
+                        'El cable utilizado supera la distancia máxima permitida por 10Base5.'
+                    ]
+                },
+                {
+                    id: 15,
+                    question: 'El dominio de colisión:',
+                    answer: 'Es hasta donde puede una señal ser interferida o chocar con otra.'
+                },
+                {
+                    id: 16,
+                    question: 'La función de una ruta estática es:',
+                    answer: 'Una ruta configurada manualmente que se usa para el enrutamiento desde una red hasta una red de conexión única.'
+                },
+                {
+                    id: 17,
+                    question: 'Las colisiones es:',
+                    answer: 'Afectan el rendimiento de la red.',
+                    customDistractors: [
+                        'No afectan el rendimiento de la red.',
+                        'Se producen en la capa de transporte del modelo OSI.',
+                        'Solo existen en la capa de aplicación.',
+                        'Nunca existen en las redes ethernet.'
+                    ]
+                },
+                {
+                    id: 18,
+                    question: 'Tipos de protocolos de enrutamiento:',
+                    answer: 'Protocolos de gateway exterior y Protocolos de gateway interiores.',
+                    customDistractors: [
+                        'Protocolos de gateway intermedio radial',
+                        'Protocolos de puerta de enlace externo'
+                    ]
+                },
+                {
+                    id: 19,
+                    question: 'La especificación 10Base5 hace referencia a:',
+                    answer: 'Una red de 10 Mbps y cable coaxial grueso.',
+                    customDistractors: [
+                        'Una red de 100 Mbps y cable de par trenzado sin blindaje (UTP).',
+                        'Una red de 10 Mbps y cable coaxial fino con conectores BNC.',
+                        'Una red de 10 Gbps sobre fibra óptica multimodo.'
+                    ]
+                },
+                {
+                    id: 20,
+                    question: 'La Capa Física del modelo OSI se encarga de:',
+                    answer: 'Especificaciones eléctricas, mecánicas, de procedimiento y funcionales para activar, mantener y desactivar el enlace físico entre sistemas finales.'
+                },
+                {
+                    id: 21,
+                    question: 'Consulte la presentación. Si RIP es el protocolo de enrutamiento, ¿cuál es el valor de la métrica desde el router A a la red 192.168.5.0/24?',
+                    image: 'imgprubea.png',
+                    imageAlt: 'Diagrama RIP',
+                    answer: '3',
+                    customDistractors: [
+                        '724',
+                        '4',
+                        '56',
+                        '624'
+                    ]
+                },
+                {
+                    id: 22,
+                    question: 'Packet Tracer:',
+                    answer: 'Es una herramienta de simulación de redes diseñada por Cisco.',
+                    customDistractors: [
+                        'Es la estructura del protocolo de la capa de transporte del modelo OSI.',
+                        'Es la estructura del protocolo de la capa de enlace de datos del modelo OSI.',
+                        'Todos los planteamientos son incorrectos.',
+                        'Es la estructura del protocolo de la capa de red del modelo OSI.'
+                    ]
+                },
+                {
+                    id: 23,
+                    question: 'El token de 3 bytes en Token Ring está formado por:',
+                    answer: 'Delimitador de inicio, byte de control de acceso y delimitador de fin.'
+                },
+                {
+                    id: 24,
+                    question: 'Cuando una estación retiene el token:',
+                    answer: 'Ocupa el medio para transmitir (modificando el estado del token al transmitir).'
+                },
+                {
+                    id: 25,
+                    question: 'Si un router recibe dos rutas RIP con métricas iguales hacia un mismo destino:',
+                    answer: 'Instala ambas rutas en la tabla de enrutamiento y hace balanceo de carga.'
+                },
+                {
+                    id: 26,
+                    question: '¿Cuál de las siguientes opciones describe mejor la operación de los protocolos de enrutamiento por vector de distancia?',
+                    answer: 'Envían sus tablas de enrutamiento a los vecinos directamente conectados.',
+                    customDistractors: [
+                        'Sólo envían actualizaciones cuando se agrega una nueva red.',
+                        'La única métrica que utilizan es el conteo de saltos.',
+                        'Inundan toda la red con actualizaciones de enrutamiento.'
+                    ]
+                },
+                {
+                    id: 27,
+                    question: 'Protocolos de enrutamiento exterior (EGP):',
+                    answer: 'Se usan para el enrutamiento entre sistemas autónomos.',
+                    customDistractors: [
+                        'No existen estos protocolos',
+                        'Se usan para el enrutamiento dentro de un sistema autónomo',
+                        'Por ejemplo: RIP, EIGRP, OSPF'
+                    ]
+                },
+                {
+                    id: 28,
+                    question: '¿Quién desarrolló la primera red Token Ring?',
+                    answer: 'IBM',
+                    customDistractors: [
+                        'INTEL',
+                        'IEEE',
+                        '3COM',
+                        'CISCO'
+                    ]
+                },
+                {
+                    id: 29,
+                    question: 'Las redes Token Ring usan:',
+                    answer: 'Pares trenzados blindados como medio.',
+                    customDistractors: [
+                        'Cable coaxial como medio.',
+                        'Las dos primeras son verdaderas.',
+                        'Pares trenzados no blindados como medio.'
+                    ]
+                }
+            ];
+
+            // Estado global de la aplicación
+            let currentMode = 'quiz'; // 'quiz' | 'flashcards'
+            let sessionQuestions = [];
+            let currentIndex = 0;
+            let isFlipped = false;
+            let isReviewingMissed = false;
+
+            /**
+             * Algoritmo Fisher-Yates para mezclar arrays de forma imparcial
+             */
+            function shuffleArray(source) {
+                const arr = source.slice();
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    const temp = arr[i];
+                    arr[i] = arr[j];
+                    arr[j] = temp;
+                }
+                return arr;
+            }
+
+            /**
+             * Construye las opciones mezcladas (1 correcta + distractores) para una pregunta
+             */
+            function buildShuffledOptions(questionItem) {
+                let distractors = [];
+
+                if (Array.isArray(questionItem.customDistractors) && questionItem.customDistractors.length > 0) {
+                    distractors = shuffleArray(questionItem.customDistractors);
+                } else {
+                    const candidatePool = QUESTION_BANK
+                        .filter(function (q) {
+                            return q.id !== questionItem.id && q.id !== 4 && q.id !== 21;
+                        })
+                        .map(function (q) {
+                            return q.answer;
+                        });
+
+                    const targetLen = questionItem.answer.length;
+                    const sortedBySimilarity = candidatePool.slice().sort(function (a, b) {
+                        return Math.abs(a.length - targetLen) - Math.abs(b.length - targetLen);
+                    });
+
+                    const topCandidates = sortedBySimilarity.slice(0, 8);
+                    distractors = shuffleArray(topCandidates).slice(0, 3);
+                }
+
+                const rawOptions = [
+                    { text: questionItem.answer, isCorrect: true }
+                ].concat(
+                    distractors.map(function (d) {
+                        return { text: d, isCorrect: false };
+                    })
+                );
+
+                return shuffleArray(rawOptions);
+            }
+
+            /**
+             * Crea e inserta de forma segura una imagen con listener de error via addEventListener
+             */
+            function renderImageInto(container, item) {
+                container.innerHTML = '';
+                if (!item.image) {
+                    container.classList.add('hidden');
+                    return;
+                }
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'text-center';
+
+                const img = document.createElement('img');
+                img.src = item.image;
+                img.alt = item.imageAlt || 'Diagrama RIP';
+                img.className = 'max-w-full rounded-lg border border-slate-700 my-3 mx-auto bg-white p-1';
+
+                const fallback = document.createElement('div');
+                fallback.className = 'hidden my-2 px-3 py-2.5 rounded-lg bg-slate-950/90 border border-dashed border-amber-500/40 text-xs text-amber-300/90';
+                fallback.textContent = 'Coloca el archivo ' + item.image + ' en la misma carpeta que este HTML para ver el diagrama.';
+
+                img.addEventListener('error', function () {
+                    img.classList.add('hidden');
+                    fallback.classList.remove('hidden');
+                });
+
+                wrapper.appendChild(img);
+                wrapper.appendChild(fallback);
+                container.appendChild(wrapper);
+                container.classList.remove('hidden');
+            }
+
+            /**
+             * Inicia o reinicia la sesión de estudio
+             */
+            function restartSession(forceReshuffle, customSubset) {
+                isReviewingMissed = Array.isArray(customSubset) && customSubset.length > 0;
+                const baseList = isReviewingMissed ? customSubset : QUESTION_BANK;
+                const shouldShuffle = document.getElementById('chkShuffleQuestions').checked;
+
+                const orderedList = (shouldShuffle && (forceReshuffle || !isReviewingMissed))
+                    ? shuffleArray(baseList)
+                    : baseList.slice();
+
+                sessionQuestions = orderedList.map(function (item) {
+                    return {
+                        id: item.id,
+                        question: item.question,
+                        answer: item.answer,
+                        note: item.note || null,
+                        image: item.image || null,
+                        imageAlt: item.imageAlt || null,
+                        options: buildShuffledOptions(item),
+                        selectedOptionIndex: null,
+                        isAnsweredCorrectly: null
+                    };
+                });
+
+                currentIndex = 0;
+                isFlipped = false;
+
+                const subsetBadge = document.getElementById('subsetBadge');
+                if (isReviewingMissed) {
+                    subsetBadge.classList.remove('hidden');
+                } else {
+                    subsetBadge.classList.add('hidden');
+                }
+
+                const summaryEl = document.getElementById('summaryContainer');
+                summaryEl.classList.add('hidden');
+                summaryEl.classList.remove('flex');
+                document.getElementById('progressSection').classList.remove('hidden');
+
+                updateModeVisibility();
+                renderCurrentItem();
+            }
+
+            /**
+             * Cambia entre Modo Quiz y Modo Flashcards
+             */
+            function switchMode(mode) {
+                currentMode = mode;
+                const btnQuiz = document.getElementById('btnModeQuiz');
+                const btnFlash = document.getElementById('btnModeFlash');
+                const scoreBadges = document.getElementById('scoreBadges');
+
+                if (mode === 'quiz') {
+                    btnQuiz.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-indigo-600 text-white shadow-sm';
+                    btnFlash.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200';
+                    scoreBadges.classList.remove('hidden');
+                } else {
+                    btnFlash.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-indigo-600 text-white shadow-sm';
+                    btnQuiz.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-slate-200';
+                    scoreBadges.classList.add('hidden');
+                }
+
+                const summaryEl = document.getElementById('summaryContainer');
+                if (!summaryEl.classList.contains('hidden')) {
+                    summaryEl.classList.add('hidden');
+                    summaryEl.classList.remove('flex');
+                    document.getElementById('progressSection').classList.remove('hidden');
+                    currentIndex = 0;
+                }
+
+                updateModeVisibility();
+                renderCurrentItem();
+            }
+
+            function updateModeVisibility() {
+                const quizEl = document.getElementById('quizContainer');
+                const flashEl = document.getElementById('flashcardsContainer');
+
+                if (currentMode === 'quiz') {
+                    quizEl.classList.remove('hidden');
+                    flashEl.classList.add('hidden');
+                    flashEl.classList.remove('flex');
+                } else {
+                    quizEl.classList.add('hidden');
+                    flashEl.classList.remove('hidden');
+                    flashEl.classList.add('flex');
+                }
+            }
+
+            /**
+             * Renderiza el elemento actual (Quiz o Flashcard) y actualiza progreso
+             */
+            function renderCurrentItem() {
+                if (sessionQuestions.length === 0) return;
+
+                const total = sessionQuestions.length;
+                const current = sessionQuestions[currentIndex];
+
+                const progressPct = Math.round(((currentIndex + 1) / total) * 100);
+                document.getElementById('progressText').textContent = 'Pregunta ' + (currentIndex + 1) + ' de ' + total;
+                document.getElementById('progressPercent').textContent = progressPct + '%';
+                document.getElementById('progressBar').style.width = progressPct + '%';
+
+                const correctTotal = sessionQuestions.filter(function (q) { return q.isAnsweredCorrectly === true; }).length;
+                const wrongTotal = sessionQuestions.filter(function (q) { return q.isAnsweredCorrectly === false; }).length;
+                document.getElementById('correctCount').textContent = String(correctTotal);
+                document.getElementById('wrongCount').textContent = String(wrongTotal);
+
+                if (currentMode === 'quiz') {
+                    renderQuizQuestion(current, total);
+                } else {
+                    renderFlashcard(current, total);
+                }
+            }
+
+            /**
+             * Renderiza la pregunta en Modo Quiz
+             */
+            function renderQuizQuestion(item, total) {
+                document.getElementById('originalNumBadge').textContent = 'Pregunta original #' + item.id;
+                document.getElementById('quizQuestionText').textContent = item.question;
+
+                renderImageInto(document.getElementById('quizImageContainer'), item);
+
+                const optionsContainer = document.getElementById('optionsList');
+                optionsContainer.innerHTML = '';
+
+                const letters = ['A', 'B', 'C', 'D', 'E'];
+                const hasAnswered = item.selectedOptionIndex !== null;
+
+                item.options.forEach(function (opt, idx) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+
+                    let btnClasses = 'w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 group ';
+                    let badgeClasses = 'w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center text-xs font-bold border transition-colors ';
+
+                    if (!hasAnswered) {
+                        btnClasses += 'bg-slate-950/70 border-slate-800 hover:border-indigo-500/60 hover:bg-slate-800/70 text-slate-200 cursor-pointer active:scale-[0.99]';
+                        badgeClasses += 'bg-slate-900 border-slate-700 text-slate-400 group-hover:border-indigo-500 group-hover:text-indigo-300';
+                    } else {
+                        btn.disabled = true;
+                        if (opt.isCorrect) {
+                            btnClasses += 'bg-emerald-950/50 border-emerald-500 text-emerald-100 shadow-sm';
+                            badgeClasses += 'bg-emerald-500 border-emerald-400 text-slate-950';
+                        } else if (idx === item.selectedOptionIndex && !opt.isCorrect) {
+                            btnClasses += 'bg-rose-950/50 border-rose-500 text-rose-100';
+                            badgeClasses += 'bg-rose-500 border-rose-400 text-white';
+                        } else {
+                            btnClasses += 'bg-slate-950/40 border-slate-800/60 text-slate-500 opacity-60';
+                            badgeClasses += 'bg-slate-900 border-slate-800 text-slate-600';
+                        }
+                    }
+
+                    btn.className = btnClasses;
+                    btn.addEventListener('click', function () {
+                        selectQuizOption(idx);
+                    });
+
+                    const badge = document.createElement('span');
+                    badge.className = badgeClasses;
+                    badge.textContent = letters[idx] || String(idx + 1);
+
+                    const textSpan = document.createElement('span');
+                    textSpan.className = 'text-sm sm:text-base leading-snug pt-0.5';
+                    textSpan.textContent = opt.text;
+
+                    btn.appendChild(badge);
+                    btn.appendChild(textSpan);
+                    optionsContainer.appendChild(btn);
+                });
+
+                const feedbackBanner = document.getElementById('feedbackBanner');
+                const feedbackTitle = document.getElementById('feedbackTitle');
+                const feedbackDetail = document.getElementById('feedbackDetail');
+
+                if (hasAnswered) {
+                    feedbackBanner.classList.remove('hidden');
+                    feedbackDetail.innerHTML = '';
+
+                    if (item.isAnsweredCorrectly) {
+                        feedbackBanner.className = 'rounded-xl p-4 border bg-emerald-950/40 border-emerald-700/60 text-sm';
+                        feedbackTitle.className = 'font-bold text-emerald-400 mb-0.5';
+                        feedbackTitle.textContent = '¡Correcto!';
+                        const msg = document.createElement('span');
+                        msg.textContent = 'Has seleccionado la respuesta adecuada.';
+                        feedbackDetail.appendChild(msg);
+                    } else {
+                        feedbackBanner.className = 'rounded-xl p-4 border bg-rose-950/40 border-rose-700/60 text-sm';
+                        feedbackTitle.className = 'font-bold text-rose-400 mb-1';
+                        feedbackTitle.textContent = 'Respuesta incorrecta';
+                        const label = document.createElement('span');
+                        label.className = 'text-slate-400';
+                        label.textContent = 'La respuesta correcta es: ';
+                        const strong = document.createElement('strong');
+                        strong.className = 'text-emerald-300 font-medium';
+                        strong.textContent = item.answer;
+                        feedbackDetail.appendChild(label);
+                        feedbackDetail.appendChild(strong);
+                    }
+
+                    if (item.note) {
+                        const noteP = document.createElement('p');
+                        noteP.className = 'mt-2 pt-2 border-t border-slate-700/60 text-xs text-amber-300 leading-relaxed';
+                        noteP.textContent = item.note;
+                        feedbackDetail.appendChild(noteP);
+                    }
+                } else {
+                    feedbackBanner.classList.add('hidden');
+                }
+
+                document.getElementById('btnPrevQuiz').disabled = currentIndex === 0;
+                const btnNext = document.getElementById('btnNextQuiz');
+                btnNext.textContent = (currentIndex === total - 1) ? 'Finalizar y ver resumen' : 'Siguiente →';
+            }
+
+            /**
+             * Procesa la selección de una opción en el Quiz
+             */
+            function selectQuizOption(optionIndex) {
+                const current = sessionQuestions[currentIndex];
+                if (!current || current.selectedOptionIndex !== null) return;
+                if (optionIndex < 0 || optionIndex >= current.options.length) return;
+
+                current.selectedOptionIndex = optionIndex;
+                current.isAnsweredCorrectly = current.options[optionIndex].isCorrect;
+                renderCurrentItem();
+            }
+
+            /**
+             * Renderiza la tarjeta actual en Modo Flashcards
+             */
+            function renderFlashcard(item, total) {
+                isFlipped = false;
+                document.getElementById('flashcardInner').classList.remove('rotate-y-180');
+
+                document.getElementById('flashOriginalNum').textContent = 'Pregunta original #' + item.id;
+                document.getElementById('flashOriginalNumBack').textContent = 'Pregunta original #' + item.id;
+                document.getElementById('flashQuestionText').textContent = item.question;
+
+                renderImageInto(document.getElementById('flashImageContainer'), item);
+
+                const answerEl = document.getElementById('flashAnswerText');
+                answerEl.innerHTML = '';
+                const mainAnswer = document.createElement('span');
+                mainAnswer.textContent = item.answer;
+                answerEl.appendChild(mainAnswer);
+
+                if (item.note) {
+                    const noteSpan = document.createElement('span');
+                    noteSpan.className = 'block mt-3 text-xs text-amber-300 font-normal leading-relaxed';
+                    noteSpan.textContent = item.note;
+                    answerEl.appendChild(noteSpan);
+                }
+
+                document.getElementById('btnPrevFlash').disabled = currentIndex === 0;
+                const btnNextFlash = document.getElementById('btnNextFlash');
+                btnNextFlash.textContent = (currentIndex === total - 1) ? 'Finalizar repaso' : 'Siguiente →';
+            }
+
+            /**
+             * Voltea la Flashcard con efecto 3D
+             */
+            function flipFlashcard() {
+                isFlipped = !isFlipped;
+                const inner = document.getElementById('flashcardInner');
+                if (isFlipped) {
+                    inner.classList.add('rotate-y-180');
+                } else {
+                    inner.classList.remove('rotate-y-180');
+                }
+            }
+
+            function prevQuestion() {
+                if (currentIndex > 0) {
+                    currentIndex--;
+                    renderCurrentItem();
+                }
+            }
+
+            function nextQuestion() {
+                if (currentIndex < sessionQuestions.length - 1) {
+                    currentIndex++;
+                    renderCurrentItem();
+                } else {
+                    showSummaryScreen();
+                }
+            }
+
+            /**
+             * Muestra la pantalla final con estadísticas y opción para repasar falladas
+             */
+            function showSummaryScreen() {
+                document.getElementById('quizContainer').classList.add('hidden');
+                const flashEl = document.getElementById('flashcardsContainer');
+                flashEl.classList.add('hidden');
+                flashEl.classList.remove('flex');
+                document.getElementById('progressSection').classList.add('hidden');
+
+                const summaryEl = document.getElementById('summaryContainer');
+                summaryEl.classList.remove('hidden');
+                summaryEl.classList.add('flex');
+
+                const total = sessionQuestions.length;
+                const correctItems = sessionQuestions.filter(function (q) { return q.isAnsweredCorrectly === true; });
+                const missedItems = sessionQuestions.filter(function (q) { return q.isAnsweredCorrectly === false; });
+                const unansweredCount = sessionQuestions.filter(function (q) { return q.isAnsweredCorrectly === null; }).length;
+
+                if (currentMode === 'flashcards') {
+                    document.getElementById('summarySubtitle').textContent = 'Has repasado las ' + total + ' tarjetas de estudio.';
+                    document.getElementById('finalAccuracy').textContent = '100%';
+                    document.getElementById('finalCorrect').textContent = String(total);
+                    document.getElementById('finalWrong').textContent = '0';
+                    document.getElementById('btnRetryMissed').classList.add('hidden');
+                    document.getElementById('missedReviewList').classList.add('hidden');
+                    return;
+                }
+
+                const answeredCount = total - unansweredCount;
+                const accuracy = total > 0 ? Math.round((correctItems.length / total) * 100) : 0;
+
+                document.getElementById('summarySubtitle').textContent =
+                    unansweredCount > 0
+                        ? 'Respondiste ' + answeredCount + ' de ' + total + ' preguntas.'
+                        : 'Has completado todas las ' + total + ' preguntas del cuestionario.';
+
+                document.getElementById('finalAccuracy').textContent = accuracy + '%';
+                document.getElementById('finalCorrect').textContent = String(correctItems.length);
+                document.getElementById('finalWrong').textContent = String(missedItems.length);
+
+                const btnRetryMissed = document.getElementById('btnRetryMissed');
+                const missedReviewList = document.getElementById('missedReviewList');
+                const missedItemsContainer = document.getElementById('missedItemsContainer');
+
+                if (missedItems.length > 0) {
+                    btnRetryMissed.classList.remove('hidden');
+                    document.getElementById('missedBtnCount').textContent = String(missedItems.length);
+
+                    missedReviewList.classList.remove('hidden');
+                    missedItemsContainer.innerHTML = '';
+
+                    missedItems.forEach(function (item) {
+                        const card = document.createElement('div');
+                        card.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-1.5';
+
+                        const pId = document.createElement('p');
+                        pId.className = 'text-xs font-mono text-slate-500';
+                        pId.textContent = 'Pregunta #' + item.id;
+
+                        const pQ = document.createElement('p');
+                        pQ.className = 'text-sm font-medium text-slate-200';
+                        pQ.textContent = item.question;
+
+                        const pA = document.createElement('p');
+                        pA.className = 'text-xs text-emerald-400 pt-1';
+                        const lbl = document.createElement('span');
+                        lbl.className = 'text-slate-400';
+                        lbl.textContent = 'Correcta: ';
+                        pA.appendChild(lbl);
+                        pA.appendChild(document.createTextNode(item.answer));
+
+                        card.appendChild(pId);
+                        card.appendChild(pQ);
+                        card.appendChild(pA);
+                        missedItemsContainer.appendChild(card);
+                    });
+                } else {
+                    btnRetryMissed.classList.add('hidden');
+                    missedReviewList.classList.add('hidden');
+                }
+            }
+
+            /**
+             * Inicia una ronda exclusivamente con las preguntas falladas
+             */
+            function practiceMissed() {
+                const missedIds = sessionQuestions
+                    .filter(function (q) { return q.isAnsweredCorrectly === false; })
+                    .map(function (q) { return q.id; });
+
+                const missed = QUESTION_BANK.filter(function (orig) {
+                    return missedIds.indexOf(orig.id) !== -1;
+                });
+
+                if (missed.length > 0) {
+                    restartSession(true, missed);
+                }
+            }
+
+            /**
+             * Registro de todos los eventos del DOM y atajos de teclado
+             */
+            function bindEvents() {
+                document.getElementById('btnModeQuiz').addEventListener('click', function () {
+                    switchMode('quiz');
+                });
+                document.getElementById('btnModeFlash').addEventListener('click', function () {
+                    switchMode('flashcards');
+                });
+                document.getElementById('chkShuffleQuestions').addEventListener('change', function () {
+                    restartSession(false, null);
+                });
+                document.getElementById('btnShuffleNow').addEventListener('click', function () {
+                    restartSession(true, null);
+                });
+                document.getElementById('btnPrevQuiz').addEventListener('click', prevQuestion);
+                document.getElementById('btnNextQuiz').addEventListener('click', nextQuestion);
+                document.getElementById('flashcardClickArea').addEventListener('click', flipFlashcard);
+                document.getElementById('btnPrevFlash').addEventListener('click', prevQuestion);
+                document.getElementById('btnFlipFlash').addEventListener('click', flipFlashcard);
+                document.getElementById('btnNextFlash').addEventListener('click', nextQuestion);
+                document.getElementById('btnRetryMissed').addEventListener('click', practiceMissed);
+                document.getElementById('btnRestartAll').addEventListener('click', function () {
+                    restartSession(true, null);
+                });
+
+                document.addEventListener('keydown', function (e) {
+                    if (!document.getElementById('summaryContainer').classList.contains('hidden')) return;
+
+                    if (e.key === 'ArrowRight') {
+                        nextQuestion();
+                    } else if (e.key === 'ArrowLeft') {
+                        prevQuestion();
+                    } else if (currentMode === 'flashcards' && e.code === 'Space') {
+                        e.preventDefault();
+                        flipFlashcard();
+                    } else if (currentMode === 'quiz') {
+                        const keyMap = {
+                            '1': 0, 'a': 0, 'A': 0,
+                            '2': 1, 'b': 1, 'B': 1,
+                            '3': 2, 'c': 2, 'C': 2,
+                            '4': 3, 'd': 3, 'D': 3,
+                            '5': 4, 'e': 4, 'E': 4
+                        };
+                        if (Object.prototype.hasOwnProperty.call(keyMap, e.key)) {
+                            const current = sessionQuestions[currentIndex];
+                            if (current && keyMap[e.key] < current.options.length) {
+                                selectQuizOption(keyMap[e.key]);
+                            }
+                        } else if (e.key === 'Enter') {
+                            nextQuestion();
+                        }
+                    }
+                });
+            }
+
+            window.addEventListener('load', function () {
+                bindEvents();
+                restartSession(true, null);
+            });
+        })();
+    </script>
+</body>
+</html>
